@@ -1,614 +1,181 @@
-<div align="center">
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg">
-  <img src="assets/hero-light.svg" width="100%" alt="Kyle Kim — Product Engineer. Design, Build, Ship, Operate.">
-</picture>
-
-<br><br>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/metrics-dark.svg">
-  <img src="assets/metrics-light.svg" width="100%" alt="15 products shipped · 3 SaaS in production · 1,600+ commits authored · 8-month span.">
-</picture>
-
-</div>
-
-<br>
-
-> **김태민 · Kyle Kim**
->
-> 멀티테넌트 SaaS를 스키마 설계부터 무중단 배포·운영까지 혼자 책임집니다.
-> 지금은 **BARO**에서 프로덕션 트래픽을 받는 SaaS 3종을 만들고 굴리고 있습니다.
-
-<br>
-
-**목차**
-&nbsp;·&nbsp; [01 About](#01--about)
-&nbsp;·&nbsp; [02 AI Leverage](#02--ai-leverage)
-&nbsp;·&nbsp; [03 Selected Work](#03--selected-work--baro)
-&nbsp;·&nbsp; [04 Engineering Principles](#04--engineering-principles)
-&nbsp;·&nbsp; [05 Earlier Work](#05--earlier-work)
-&nbsp;·&nbsp; [06 Stack](#06--stack)
-&nbsp;·&nbsp; [07 Contact](#07--contact)
-
-<img src="assets/rule.svg" width="100%" alt="">
-
-## `01` &nbsp; About
-
-한 사람이 기획 · 스키마 · 백엔드 · 프론트엔드 · 인프라 · 배포 · 운영을 끊기지 않고 가져갑니다.
-
-중간에 넘기지 않기 때문에, 장애의 원인이 쿼리 플랜에 있든 nginx 설정에 있든
-같은 사람이 추적해서 고칩니다. 인수인계 비용이 0인 대신, 모든 결정의 책임도 한 사람에게 남습니다.
-
-그래서 **판단이 틀렸을 때 빠르게 드러나는 구조**를 먼저 만듭니다.
-아키텍처 규칙은 문서가 아니라 빌드에, 스키마 변경은 마이그레이션 한 경로로, 배포는 되돌릴 수 있게.
-
-<br>
-
-| 시기 | 소속 | 역할 | 무엇을 책임졌나 |
-|:--|:--|:--|:--|
-| **2025.12 – 현재** | **BARO** | Product Engineer · 1인 E2E | 멀티테넌트 SaaS 3종의 설계 · 개발 · 배포 · 운영 |
-| **~ 2025** | **beo** | Full-stack · 단독 | 쿠팡 셀러용 수집기와 이커머스 성과분석 플랫폼 |
-| **~ 2024** | **goodsen** | Software Engineer | 채용 자동화 · 전자책 커머스 · SNS 계정 통합 관리 |
-
-<br>
-
-다뤄본 도메인은 중고차 리스, 이커머스, 세무회계, 채용, 광고입니다.
-매번 그 업계의 실제 업무 흐름을 먼저 이해한 뒤에 기능을 정의했습니다.
-
-<img src="assets/rule.svg" width="100%" alt="">
-
-## `02` &nbsp; AI Leverage
-
-> [!IMPORTANT]
-> AI를 코드 자동완성으로 쓰지 않습니다. 두 갈래로 씁니다.
-> **(A) 제품 안에 신뢰 가능한 부품으로 넣고**, **(B) 제 자신의 처리량을 배수로 올리는 데 씁니다.**
-
-<br>
-
-### A. 제품에 들어간 AI — LLM을 "신뢰 가능한 파이프라인 부품"으로
-
-LLM은 기본적으로 **비결정적이고, 조용히 틀리고, 요금이 붙는 외부 의존성**입니다.
-그래서 저는 LLM 호출을 하나의 함수가 아니라 **4계층으로 분해**해서 다룹니다.
-
-```
-프롬프트 (버전 관리)  →  가드 (입력 검증 · 토큰/비용 상한)
-                      →  파싱 (JSON 스키마 강제 · 실패 시 폐기)
-                      →  재시도 (지수 백오프 · N회 초과 시 사람에게 에스컬레이션)
-```
-
-이렇게 분리하면 **LLM이 실패해도 시스템은 실패하지 않습니다.**
-파싱에서 떨어진 응답은 DB에 닿지 않고, 재시도 상한을 넘긴 작업은 큐에 남아 사람에게 넘어갑니다.
-
-<br>
-
-#### 사례 1 &nbsp;·&nbsp; 뉴스 인제스트 파이프라인 — 사람이 손대는 구간을 1회로
-
-**문제**
-&nbsp; 마케팅 인사이트 콘텐츠를 담당자가 매번 직접 수집 · 선별 · 요약 · 발행했습니다.
-반복적이고, 사람마다 톤이 다르고, 무엇보다 **다른 일을 밀어냈습니다.**
-
-**설계**
-&nbsp; 수집부터 발행까지를 **5단계 게이트**로 쪼개고, 각 게이트를 통과하지 못한 건은 다음 단계로 넘어가지 못하게 했습니다.
-
-```mermaid
-%%{init: {'theme':'base','themeVariables':{'primaryColor':'#EEF0FE','primaryTextColor':'#1E1B4B','primaryBorderColor':'#6366F1','lineColor':'#6366F1','secondaryColor':'#FEE2E2','tertiaryColor':'#F1F5F9','fontSize':'13px'}}}%%
-flowchart LR
-    A["G1 수집<br/>소스 검증"] --> B["G2 중복 판정<br/>해시 대조"]
-    B --> C["G3 LLM 재작성<br/>스키마 강제 JSON"]
-    C --> D["G4 룰 기반 품질검사<br/>길이·금칙어·링크"]
-    D --> E["G5 사람 최종 승인"]
-    E --> P["발행"]
-
-    C -.->|"파싱 실패"| R["재시도 · 상한 초과 시 폐기"]
-    D -.->|"룰 위반"| R
-```
-
-**결과**
-&nbsp; 사람이 개입하는 구간이 **전 과정 → 최종 승인 1회**로 줄었습니다.
-LLM이 만들어낸 문장이 룰 검사 없이 그대로 발행되는 경로는 **구조적으로 존재하지 않습니다.**
-
-<!-- 권장: 아래 한 줄을 실측치로 채우면 설득력이 크게 올라갑니다.
-     예) "발행 1건당 담당자 소요 시간 42분 → 4분 (n=30건, 2026.05 측정)"
-     예) "월 발행량 12건 → 88건, 담당자 투입 시간은 오히려 감소" -->
-
-<br>
-
-#### 사례 2 &nbsp;·&nbsp; 브랜드 광고비 인사이트 — 판단은 사람, 정리는 LLM
-
-원본 광고 집행 데이터를 LLM이 **요약이 아니라 구조화**합니다.
-자유 서술이 아니라 고정 스키마(브랜드 · 채널 · 증감률 · 특이사항)로만 응답하게 강제하고,
-스키마를 벗어난 응답은 파싱 단계에서 버립니다.
-
-결과는 알림톡 발송까지 자동으로 이어지며,
-**"AI가 이렇게 판단했다"가 아니라 "이 숫자가 이렇게 움직였다"만 전달**하도록 출력 범위를 좁혔습니다.
-
-<br>
-
-#### 사례 3 &nbsp;·&nbsp; PlanFlow AI 어시스트 — 제안까지만, 실행은 사람
-
-스마트 태스크 배정, 리스크 · QA 루프, 기획 제안 기능입니다.
-**AI는 제안 상태(pending)로만 쓰기 권한을 가지며**, 실제 상태 전이는 사용자의 수락을 거칩니다.
-
-AI 기능을 붙일 때 가장 먼저 정한 것은 모델이 아니라 **AI가 건드릴 수 있는 데이터의 범위**였습니다.
-
-<br>
-
-### B. 개발 자체에 쓴 AI — 그리고 그 대가로 무엇을 지불했나
-
-8개월 동안 15개 제품, 1,600+ 커밋.
-이 속도는 AI 없이는 불가능했고, **AI만으로도 불가능했습니다.**
-
-> [!WARNING]
-> AI로 코드를 빠르게 만들면, 병목은 작성이 아니라 **검증**으로 옮겨갑니다.
-> 사람이 눈으로 리뷰하는 방식은 이 속도에서 반드시 무너집니다.
-
-그래서 저는 **검증을 사람에서 빌드로 옮겼습니다.** 이게 제 AI 활용의 핵심입니다.
-
-| 생성 속도가 만드는 위험 | 이 위험을 막는 장치 | 실패 시점 |
-|:--|:--|:--|
-| 모듈 경계를 넘는 참조 | **ArchUnit 8종 규칙** | 빌드 실패 |
-| 인가 어노테이션 누락 | ArchUnit + 컨트롤러 스캔 | 빌드 실패 |
-| `WHERE org_id` 누락 | **테넌시 자동 주입** — 잊을 수 *없는* 구조 | 컴파일 단계 |
-| 스키마와 쿼리의 조용한 불일치 | **jOOQ 코드젠** (매 빌드, 마이그레이션 기준) | 컴파일 실패 |
-| 로그 · 응답의 PII 평문 노출 | ArchUnit + PII 분리 테이블 + AES-256-GCM | 빌드 실패 |
-| 시크릿 커밋 | **gitleaks CI** | CI 차단 |
-| 실제 DB에서만 터지는 쿼리 | **Testcontainers** 통합 테스트 (206개 테스트 파일) | CI 실패 |
-
-**작업 루프**는 이렇게 돕니다.
-
-```
-마스터플랜 문서(단일 기준선)  →  AI에 컨텍스트로 공급  →  스펙 기반 생성
-                                                      →  ArchUnit · gitleaks · Testcontainers 검증
-                                                      →  통과한 것만 사람 리뷰
-```
-
-문서와 코드가 어긋나면 **문서를 기준으로 삼습니다.**
-코드를 고치거나, 근거를 단 개정 PR로 문서를 바꾸거나 — 둘 중 하나만 허용합니다.
-
-<br>
-
-**한 줄로 요약하면**
-
-<!-- 이 문장이 이 README에서 가장 중요한 한 줄입니다. -->
-
-> AI는 코드를 빠르게 만들어줄 뿐, 옳게 만들어주지는 않습니다.
-> 그래서 저는 **"옳음"의 판정을 리뷰어의 주의력에서 빌드 파이프라인으로 옮기는 일**에 시간을 씁니다.
-> 속도는 AI가, 안전망은 제가 만듭니다.
-
-<img src="assets/rule.svg" width="100%" alt="">
-
-## `03` &nbsp; Selected Work — BARO
-
-<br>
-
-### 01 &nbsp;·&nbsp; Link24 &nbsp;—&nbsp; 멀티테넌트 중고차 · 리스 시세 / 리드 SaaS
-
-<sub>
-<b>2025.12 – 2026.07</b> &nbsp;|&nbsp; 실질 단독 개발 &nbsp;|&nbsp; 커밋 <b>698 / 796</b> &nbsp;|&nbsp; <code>v0.42.0</code>
-</sub>
-
-<br><br>
-
-**하나의 빌드가 접속 도메인에 따라 서로 다른 고객사의 테마 · 정책 · 데이터로 동작합니다.**
-방문자가 차량 시세를 조회하고 상담을 남기면, 그 리드가 공정 분배 로직을 거쳐 딜러에게 자동 배정됩니다.
-
-<br>
-
-**가장 어려웠던 문제 — 교차 테넌트 접근**
-
-멀티테넌시에서 가장 위험한 실패는 장애가 아니라 **A사 고객이 B사 데이터를 보는 것**입니다.
-이건 조용히 발생하고, 발생한 뒤에는 되돌릴 수 없습니다.
-
-그래서 테넌트 판별을 애플리케이션 로직이 아니라 **요청 진입점**에 두고, 인증 경로에서는 한 번 더 교차검증합니다.
-
-```mermaid
-%%{init: {'theme':'base','themeVariables':{'primaryColor':'#EEF0FE','primaryTextColor':'#1E1B4B','primaryBorderColor':'#6366F1','lineColor':'#6366F1','fontSize':'13px'}}}%%
-flowchart LR
-    R["요청 Host"] --> T["TenantInterceptor"]
-    T --> D{"도메인 매칭"}
-    D -->|"미등록"| X["404"]
-    D -->|"테넌트 확정"| CTX["TenantContext"]
-    CTX --> G{"인증 경로?"}
-    G -->|"공개"| OK["요청 처리"]
-    G -->|"인증"| J["JWT tenantId 교차검증"]
-    J -->|"불일치"| B["403 차단"]
-    J -->|"일치"| OK
-
-    style X fill:#FEE2E2,stroke:#DC2626,color:#7F1D1D
-    style B fill:#FEE2E2,stroke:#DC2626,color:#7F1D1D
-    style OK fill:#DCFCE7,stroke:#16A34A,color:#14532D
-```
-
-<table>
-<tr><td width="52%" valign="top">
-
-**직접 설계 · 구현**
-
-- **테넌트 격리** — 호스트 기반 해석 + JWT `tenantId` 교차검증
-- **시세 read path** — 캐시 · 조회수 롤업 · rate limit이 얽힌 공개 조회 경로를 단일 진입점으로 통합
-- **공정 배정 엔진** — 가중치 · 일/시간 상한 · 쿨다운 조합
-- **사이트 디자인 스튜디오** — 테넌트가 자기 사이트의 섹션 · 색상 · 템플릿을 직접 편집
-- **위임 대행(login-as)** — 세션 시작 · 회수 · 전 구간 감사 로그
-- **외부 시세 적재 API** — 토큰 + IP/CIDR 가드
-
-</td><td valign="top">
-
-**규모와 운영**
-
-| | |
-|:--|--:|
-| Java 클래스 | **403** |
-| 컨트롤러 | **45** |
-| 스키마 DDL | **1,251줄** |
-| `.ts` / `.tsx` | **637** |
-| 테스트 파일 | **206** |
-
-<br>
-
-- **ALB 타겟그룹 스왑 blue/green 무중단 배포**
-- GitHub Actions self-hosted 러너
-- Actuator + Prometheus 관측
-
-</td></tr>
-</table>
-
-<sub>
-Spring Boot 3.2 &nbsp;·&nbsp; Java 17 &nbsp;·&nbsp; QueryDSL &nbsp;·&nbsp; MySQL 8 &nbsp;·&nbsp; Redis &nbsp;·&nbsp; React 19 &nbsp;·&nbsp; TypeScript 5.9 &nbsp;·&nbsp; Vite 7 &nbsp;·&nbsp; Tailwind 4 &nbsp;·&nbsp; AWS EC2 · ALB · S3
-</sub>
-
-<br><br>
-
-### 02 &nbsp;·&nbsp; BARO Homepage &nbsp;—&nbsp; 공개 사이트 + 운영 콘솔 + 통합 인증 모노레포
-
-<sub>
-<b>2026.03 – 현재</b> &nbsp;|&nbsp; 주도 &nbsp;|&nbsp; 커밋 <b>581 / 749</b> &nbsp;|&nbsp; <code>v0.30.0</code>
-</sub>
-
-<br><br>
-
-**공개 웹사이트 4종, 운영 백오피스, 인증 인프라를 한 저장소에서 운영합니다.**
-방문자는 포트폴리오와 마케팅 인사이트를 보고 문의 · 결제까지 진행하고,
-임직원은 SSO로 로그인해 콘텐츠 · 고객사 · 권한 · 결제를 한곳에서 관리합니다.
-
-<br>
-
-**결정한 것 — 인증을 애플리케이션에서 떼어낸 이유**
-
-앱이 5개인데 인증 로직이 5벌이면, 권한 정책 한 줄을 바꿀 때 다섯 군데를 고쳐야 합니다.
-그래서 **통합로그인 BFF를 별도 서비스로 분리**하고, Keycloak 26을 신원 소스로, RBAC(`resource:action`)를 DB에 두었습니다.
-
-대가는 런타임이 둘로 늘어난 것(EC2 Docker Compose + ECS Fargate)이고,
-얻은 것은 **권한 정책 변경이 배포 없이 반영된다**는 점입니다.
-
-<table>
-<tr><td width="52%" valign="top">
-
-**직접 설계 · 구현**
-
-- **인증 인프라 분리** — Keycloak 26 SSO + DB 기반 RBAC, 통합로그인 BFF 독립 서비스화
-- **포트폴리오 에디터** — 문서형 캔버스, 실시간 분할 미리보기, 낙관적 잠금, 소프트 삭제 / 휴지통
-- **고객사 360° 워크벤치** — 문의 · 결제 · 계약 이력을 한 화면으로
-- **문의 티켓 처리대** — 2-pane, 배정 · 상태 전이 · 전환 계측
-- **감사 로그** — 변경 전 / 후 diff 추적
-- **LLM 뉴스 인제스트** — [사례 1](#사례-1--뉴스-인제스트-파이프라인--사람이-손대는-구간을-1회로) 참조
-
-</td><td valign="top">
-
-**규모와 운영**
-
-| | |
-|:--|--:|
-| 프론트 앱 | **5** |
-| 백엔드 도메인 | **13** |
-| Flyway 마이그레이션 | **123** |
-| CI/CD 워크플로 | **6** |
-
-<br>
-
-- main · hub · careers · web-production · admin
-- **edge nginx graceful reload blue/green 무중단 배포**
-- EC2 Docker Compose + ECS Fargate 이원 런타임
-
-</td></tr>
-</table>
-
-<sub>
-Spring Boot 4.0.3 &nbsp;·&nbsp; Java 17 &nbsp;·&nbsp; Keycloak 26 &nbsp;·&nbsp; MySQL RDS &nbsp;·&nbsp; Flyway &nbsp;·&nbsp; React 19 &nbsp;·&nbsp; pnpm 10 &nbsp;·&nbsp; AWS EC2 · ECS · RDS &nbsp;·&nbsp; Playwright
-</sub>
-
-<br><br>
-
-### 03 &nbsp;·&nbsp; BAROS 2.0 &nbsp;—&nbsp; 리드 수집 → 배분 → 결과 학습 3계층 SaaS
-
-<sub>
-<b>2026.07 –</b> &nbsp;|&nbsp; 아키텍처 하네스 설계 · 부트스트랩 &nbsp;|&nbsp; 3인 병렬 개발 전제
-</sub>
-
-<br><br>
-
-**자동차 리스 · 렌트 리드를 모바일 랜딩으로 모아 → 규칙대로 배분하고 → 계약 결과를 되받아 학습하는 플랫폼입니다.**
-
-이 프로젝트에서 제 역할은 기능을 많이 만드는 게 아니라,
-**레거시에서 반복되던 결함이 다시는 사람의 주의력에 의존하지 않도록 골격을 세우는 것**이었습니다.
-
-<br>
-
-<table>
-<tr><th width="36%" align="left">빌드가 막는 것</th><th align="left">어떻게</th></tr>
-<tr><td valign="top"><b>모듈 경계 붕괴 · 인가 누락<br>문자열 SQL · 로그 PII</b></td><td valign="top"><b>ArchUnit 8종 규칙</b><br>위반하면 리뷰가 아니라 <b>빌드에서 떨어집니다.</b></td></tr>
-<tr><td valign="top"><b>권한 상승</b></td><td valign="top"><b>테넌시 자동 주입</b><br><code>WHERE org_id = ?</code>를 개발자가 잊을 수 <b>없는</b> 구조</td></tr>
-<tr><td valign="top"><b>스키마와 쿼리의 조용한 불일치</b></td><td valign="top"><b>jOOQ 코드젠</b>이 매 빌드마다 마이그레이션에서 출발</td></tr>
-<tr><td valign="top"><b>PII 평문 노출<br>중복판정 풀스캔</b></td><td valign="top"><b>PII 분리 테이블</b> + AES-256-GCM 암호화 + HMAC 해시 검색</td></tr>
-<tr><td valign="top"><b>시크릿 커밋</b></td><td valign="top"><b>gitleaks CI</b></td></tr>
-<tr><td valign="top"><b>가짜 성공 응답<br>조용히 흡수되는 INSERT 실패</b></td><td valign="top"><b>트랜잭션 경계 = 응답 경계</b></td></tr>
-</table>
-
-<br>
-
-**구조** &nbsp; 단일 배포 단위 위의 **모듈러 모놀리스 11모듈**.
-모듈 간에는 상대의 `api` 인터페이스만 참조하고, 엔티티 공유와 크로스 JOIN은 금지합니다.
-
-비동기는 도메인 이벤트로 — `ApplicationEventPublisher` → `outbox` → SQS.
-진행은 날짜가 아니라 **게이트 G0~G5**로 관리합니다. 게이트를 통과하지 못하면 다음 단계로 넘어가지 않습니다.
-
-<sub>
-Spring Boot 3.3 &nbsp;·&nbsp; jOOQ &nbsp;·&nbsp; Testcontainers &nbsp;·&nbsp; ArchUnit &nbsp;·&nbsp; Flyway &nbsp;·&nbsp; MySQL &nbsp;·&nbsp; Redis &nbsp;·&nbsp; Node 20 SSR Worker
-</sub>
-
-<br>
-
-<details>
-<summary><b>&nbsp;사내 자동화 도구 · 데이터 파이프라인 4종</b> &nbsp;<sub>펼쳐보기</sub></summary>
-
-<br>
-
-**Call Matcher** `v1.4.0` &nbsp;—&nbsp; <sub>Python · PySide6 · gspread</sub>
-
-손으로 정리한 콜보고를 업체별 **문자(SMS)** · **050 콜로그(CDR)** 와 자동 대조하고, 결과를 Google Sheets로 전송합니다.
-콜보고에 풀번호가 있으면 정확 매칭하고, 없으면 **뒷 4자리로 폴백**합니다. AM팀에 단일 `.exe`로 배포했습니다.
-
-<br>
-
-**AI Task Pipeline** &nbsp;—&nbsp; <sub>Spring Boot · OpenAI · Gemini</sub>
-
-뉴스 심사 · 재작성, 브랜드 광고비 인사이트 같은 LLM 작업의 공통 실행 기반입니다.
-프롬프트 · 가드 · 파싱 · 재시도를 분리해, LLM 실패가 서비스 실패로 전이되지 않게 했습니다.
-
-<br>
-
-**Ad / Log 대시보드** &nbsp;—&nbsp; <sub>React · Vite</sub>
-
-광고 집행 관리와 네거티브 클릭 로그 분석 프론트엔드.
-
-<br>
-
-**Cars Data Pipeline** &nbsp;—&nbsp; <sub>Python · MySQL</sub>
-
-차량 카탈로그 · 시세 원본을 정규화해 서비스 DB로 적재합니다.
-
-</details>
-
-<img src="assets/rule.svg" width="100%" alt="">
-
-## `04` &nbsp; Engineering Principles
-
-> [!TIP]
-> 아래는 슬로건이 아니라, 실제 운영 중인 저장소에 규칙으로 들어가 있는 항목입니다.
-
-<br>
-
-<table>
-<tr>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/masthead-dark.svg"><img src="assets/masthead-light.svg" width="100%" alt="김태민 Kyle Kim. 프로덕트 엔지니어, Java/Spring 백엔드."></picture>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/sec-chron-dark.svg"><img src="assets/sec-chron-light.svg" width="100%" alt="회사와 프로젝트"></picture>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/chronicle-dark.svg"><img src="assets/chronicle-light.svg" width="100%" alt="어느 회사에서 무엇을 만들었나. 굳센에서 강의·전자책 커머스와 인사 업무 자동화, 베오에서 셀러 KPI 플랫폼과 크롬 확장, 바로인터랙티브에서 멀티테넌트 B2B SaaS, 사내 ERP와 메신저, 신규 SaaS. 외주로 세무회계 현, 개인으로 PlanFlow, kyle-story, devrun, AI Session, 한양."></picture>
+
+세 회사에서 제품 일곱 개를 만들었고, 회사 밖에서는 외주 하나와 개인 프로젝트 다섯을 만들었다. 지금은 바로인터랙티브에서 5인 팀 신규 SaaS의 PL·PM이고, 전 직원이 쓰는 사내 ERP와 메신저를 운영한다.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/lead-dark.svg"><img src="assets/lead-light.svg" width="100%" alt="대표 사례, 성능. 10초 걸리던 조회, 1초 아래로. 고치기 전 10.1초 가운데 DB 구간 9.18초, 고친 뒤 1초 아래."></picture>
+
+<table><tr>
+<td width="50%" valign="top">
+<p><b>문제</b>&nbsp; 운영에서 광역 시세 목록 응답이 약 10초 걸렸다. 가장 의심되던 상관 서브쿼리를 고치자 로컬에서는 5.3초가 1.1초로 줄었다. 운영은 그대로였다.</p>
+<p><b>원인</b>&nbsp; Server-Timing으로 구간을 나누고 SQL 경로에 라벨을 붙였다. DB 구간이 9.18초, SQL은 한 번이었다. 고객사가 기준 연식을 설정하면 롤업을 쓰지 못하고 원본 전체를 실시간 집계하는 경로를 타고 있었다. 고친 서브쿼리는 이 경로에서 쓰이지도 않았다.</p>
+</td>
+<td width="50%" valign="top">
+<p><b>해결</b>&nbsp; 순위와 페이지, 커서는 롤업으로 정하고, 화면에 보일 대표 표본 최대 11개만 기준 연식으로 다시 조회했다. 응답 캐시는 신선도가 달라져 채택하지 않았다.</p>
+<p><b>그 뒤</b>&nbsp; 다음 날 다른 쿼리에 추론으로 인덱스를 넣었다가 또 빗나갔다. 운영 EXPLAIN ANALYZE로 노드별 비용을 잰 뒤 다시 써서 726ms를 378ms로 줄였다. 그 뒤로는 측정 없이 인덱스를 넣지 않는다.</p>
+<p><a href="https://kyle-story.vercel.app/work/car-lease-saas">글 읽기 · 멀티테넌트 B2B SaaS</a></p>
+</td>
+</tr></table>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/sec-baro-dark.svg"><img src="assets/sec-baro-light.svg" width="100%" alt="바로인터랙티브"></picture>
+
+<table><tr>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/bytes-dark.svg"><img src="assets/bytes-light.svg" width="100%" alt="STOMP 프레임의 끝. 보낸 프레임 66바이트, 받은 프레임 65바이트."></picture>
+<h3>메신저를 끊은 1바이트</h3>
+<p>같은 서버에 같은 코드로 붙는데 Android 앱의 메신저만 사유 없이 끊겼다. 서버 로그는 비어 있었다.</p>
+<p>끊기는 시각은 로드밸런서 유휴 시간 60초였고, 이를 늘리자 프록시의 90초를 따라갔다. 요청이 안 닿는 것이 아니라 서버가 무언가를 기다린다는 뜻이었다. 백엔드, 프록시 둘, 로드밸런서에 하나씩 직접 붙어 서버와 인프라를 하나씩 제외했다.</p>
+<p>원인은 React Native 브리지였다. 문자열을 넘기며 프레임 끝의 NULL을 잘랐고, 서버는 끝나지 않은 프레임을 기다렸다. 프레임을 바이너리로 보내도록 고쳤다.</p>
+<p><a href="https://kyle-story.vercel.app/work/internal-messenger">글 읽기 · 실시간 메신저</a></p>
+</td>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/race-dark.svg"><img src="assets/race-light.svg" width="100%" alt="두 승인 요청의 경합. 하나는 200, 하나는 409."></picture>
+<h3>동시에 눌러도 승인은 한 번</h3>
+<p>전자결재에서 승인, 반려, 회수가 동시에 들어오면 다음 결재자에게 알림이 두 번 가거나 회차가 두 개 생길 수 있었다. 기존 테스트는 한 트랜잭션 안이거나 mock이라 경합이 일어나지 않았다.</p>
+<p>행 잠금은 잠글 행이 없는 경우를 막지 못했고, @Version은 조건부 UPDATE와 함께 쓰면 버전이 한 번 더 올랐다. 그래서 모든 상태 전이를 조건부 UPDATE로 처리했다. 진 요청은 0행 갱신이라 409를 받는다.</p>
+<p>스레드 2개를 실제로 띄우는 경합 테스트 7종이 이를 지킨다. 같은 승인 두 번, 승인과 반려, 달이 바뀌는 순간의 동시 채번까지 본다.</p>
+<p><a href="https://kyle-story.vercel.app/work/internal-erp">글 읽기 · 사내 ERP</a></p>
+</td>
+</tr></table>
+
+<table><tr>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/timeline-dark.svg"><img src="assets/timeline-light.svg" width="100%" alt="장애에서 복구까지 약 9시간. 18:20 시작, 03:10 복구."></picture>
+<h3>9시간 로그인 장애가 바꾼 배포 순서</h3>
+<p>새 인증 설정이 운영 백엔드에 없는 API를 호출해 로그인이 401로 막혔다. 그 API가 든 새 백엔드는 스키마 검증에 실패해 뜨지 못했고, blue/green은 이전 버전을 유지하고 있었다. 자동 롤백은 정상이었지만 인증 서버와 백엔드의 버전이 어긋났다.</p>
+<p>하나를 고치면 다음 불일치에서 다시 멈췄다. 운영 스키마를 로컬에 재현해 남은 불일치를 한 번에 확인하고 배포했다.</p>
+<p>지금은 운영 스키마 위에 새 마이그레이션을 얹어 부팅해 보는 검사가 배포 필수 조건이다. 새 인증 설정은 그것을 받는 백엔드가 뜬 뒤에 넣는다.</p>
+<p><a href="https://kyle-story.vercel.app/work/zero-downtime-deploy">글 읽기 · 무중단 배포</a></p>
+</td>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/span-dark.svg"><img src="assets/span-light.svg" width="100%" alt="운영 마이그레이션이 돌지 않은 127일."></picture>
+<h3>넉 달 동안 아무도 몰랐던 마이그레이션</h3>
+<p>같은 상대와의 1:1 대화방이 두 개씩 생겼다. 앱이 같은 요청을 7~14ms 간격으로 두 번 보냈는데, 이를 막을 UNIQUE 제약이 운영 DB에 없었다.</p>
+<p>Spring Boot 4의 Flyway 스타터 의존성을 빠뜨려 127일 동안 운영 마이그레이션이 한 번도 돌지 않았고, 오류도 나지 않았다. 내 실수였다.</p>
+<p>기준선을 고정하고 새 마이그레이션부터 적용했다. 17쌍은 데이터를 옮긴 뒤 병합했다. 지금은 Flyway 설정과 운영 스키마 대조를 CI가 매번 확인한다.</p>
+<p><a href="https://kyle-story.vercel.app/work/internal-messenger">글 읽기 · 실시간 메신저</a></p>
+</td>
+</tr></table>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/sec-ops-dark.svg"><img src="assets/sec-ops-light.svg" width="100%" alt="배포 · 신규 제품"></picture>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/deploy-dark.svg"><img src="assets/deploy-light.svg" width="100%" alt="배포 잡 228회. 새 버전으로 전환 217회, 서버 단계 실패 11회는 이전 버전이 계속 서비스했다."></picture>
+
+### 배포 228회, 실패한 11회는 이전 버전이 받아냈다
+
+사내 ERP는 서버 한 대에서 nginx blue/green으로 배포한다. 2026년 7월 첫 무중단 배포 이후 배포 잡 228회 가운데 서버 단계 실패가 11회 있었고, 그때마다 이전 버전이 서비스를 이어 갔다. 배포 전 자동 검사는 운영에 나가기 전에 실행 103건을 멈췄다. 신규 SaaS는 gitleaks로 시크릿 커밋을, B2B SaaS는 Trivy로 취약한 이미지를 배포 전에 막는다. <a href="https://kyle-story.vercel.app/work/zero-downtime-deploy">글 읽기 · 서버 한 대 무중단 배포와 CI 관문</a>
+
+<table><tr>
 <td width="50%" valign="top">
 
-**규칙은 문서가 아니라 빌드가 지킨다**
-
-모듈 경계 · 인가 누락 · 문자열 SQL · 로그 PII를 ArchUnit 규칙으로 **빌드 실패** 처리합니다.
-
-리뷰어의 주의력에 의존하는 규칙은, 바쁜 주에 가장 먼저 무너집니다.
-
+<h3>사내 AI 검색, 엿새 만에 직원 공개</h3>
+<p>전사 검색이 없고, 30일 사용 기록상 매일 열리는 화면이 메신저와 근태뿐이라는 문제에서 출발했다. 성공 기준을 숫자로 먼저 정한 기획서를 썼다.</p>
+<p>프롬프트 주입으로도 남의 기록이 모델에 닿지 않도록 요청 시점에 권한을 본인 범위로 줄인다. 공격 질문 65문항을 CI에서 검사한다.</p>
+<p><a href="https://kyle-story.vercel.app/work/internal-ai-assistant">글 읽기 · 권한을 지키는 RAG 사내 AI</a></p>
 </td>
 <td width="50%" valign="top">
 
-**문서와 코드가 어긋나면 문서가 옳다**
-
-마스터플랜을 단일 기준선으로 두고,
-불일치는 **코드를 고치거나 근거를 단 개정 PR**로만 해소합니다.
-
-기준선이 흔들리면 AI에 넣을 컨텍스트도 같이 썩습니다.
-
+<h3>신규 SaaS, 5인 팀의 PL · PM</h3>
+<p>기획서와 5단계 로드맵, 단계별 통과 기준을 썼다. 8월 방향 전환 때는 배분 엔진을 범위에서 빼고 조직 모델을 3계층에서 2계층으로 줄였다.</p>
+<p>문의와 개인정보, outbox를 한 트랜잭션에 기록하고 커밋 뒤에만 200을 돌려준다. 개인정보 타입이 로그에 들어가면 빌드가 실패한다. 모듈 경계는 ArchUnit 규칙 21개가 검사한다.</p>
+<p><a href="https://kyle-story.vercel.app/work/landing-crm">글 읽기 · 랜딩 에디터 + CRM</a></p>
 </td>
-</tr>
-<tr>
-<td valign="top">
+</tr></table>
 
-**스키마 변경 경로는 하나뿐이다**
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/sec-prev-dark.svg"><img src="assets/sec-prev-light.svg" width="100%" alt="베오 · 굳센"></picture>
 
-Flyway 전용 · 타임스탬프 파일명 · 인덱스 필수.
-
-직접 DDL과, 병렬 개발 시의 번호 충돌을 구조적으로 차단합니다.
-
+<table><tr>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/kpi-dark.svg"><img src="assets/kpi-light.svg" width="100%" alt="엑셀 원본에서 KPI 8종 대시보드로."></picture>
+<h3>베오: 계산 규칙을 함수 단위로 옮기다</h3>
+<p>교육사업팀에서 개발과 교육사업 PM을 겸했다. 셀러 교육·분석 플랫폼을 혼자 개발했다.</p>
+<p>셀러 KPI 플랫폼의 Spring 판을 만들며 Django 판의 계산 규칙을 함수 단위로 옮기고, 반올림과 0 나눗셈까지 맞췄다. KPI 8종 대시보드와 크롬 확장 2종(광고 캠페인 추출, 검색어 수집)으로 수집을 자동화했다.</p>
+<p>PM으로는 광고 성과 지표를 분석하고, 결제 흐름 화면을 개선하고, 강사 섭외와 검증 절차를 설계했다.</p>
+<p><a href="https://kyle-story.vercel.app/work/seller-kpi">셀러 KPI 플랫폼</a> · <a href="https://kyle-story.vercel.app/work/seller-extensions">데이터 수집 확장</a></p>
 </td>
-<td valign="top">
-
-**배포는 되돌릴 수 있어야 한다**
-
-blue/green 무중단 배포 + 헬스체크 기반 전환.
-
-릴리스는 SemVer / Keep a Changelog로 자동화합니다.
-
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/pay-dark.svg"><img src="assets/pay-light.svg" width="100%" alt="PG 재조회로 결제 상태, 주문번호, 금액, DB 가격을 대조한 뒤 한 트랜잭션으로 저장."></picture>
+<h3>굳센: 들어온 결제를 서버가 다시 잰다</h3>
+<p>개발 조직이 없던 회사의 유일한 개발자였다. 강의·전자책 커머스를 설계부터 배포까지 맡았고, 퇴사할 때 인수인계서를 남겼다.</p>
+<p>PG 재조회로 결제 상태, 주문번호, 금액, DB 가격을 대조한 뒤 결제와 구매 이력, 판매 수를 한 트랜잭션으로 저장한다. 모바일 결제는 리다이렉트로 돌아와 콜백이 오지 않아, 서버가 주문의 상품 정보로 기대 금액을 계산해 검증한다.</p>
+<p>인사팀의 반복 업무는 Python 도구 3종(채용 공고 관리, 프리랜서 온보딩, SNS 계정 모니터링)으로 자동화했다.</p>
+<p><a href="https://kyle-story.vercel.app/work/course-commerce">강의 커머스</a> · <a href="https://kyle-story.vercel.app/work/hr-automation">업무 자동화</a></p>
 </td>
-</tr>
-<tr>
-<td valign="top">
+</tr></table>
 
-**민감정보는 정책이 아니라 구조로 분리한다**
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/sec-side-dark.svg"><img src="assets/sec-side-light.svg" width="100%" alt="외주 · 개인"></picture>
 
-PII 별도 테이블 · AES-256-GCM 암호화 · HMAC 해시 검색 · gitleaks CI.
-
-"조심하기"는 대책이 아니라고 봅니다.
-
+<table><tr>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/hyuntax-dark.svg"><img src="assets/hyuntax-light.svg" width="100%" alt="위는 손님이 보는 공개 홈페이지, 아래는 직원용 CRM, 둘이 한 DB를 쓴다."></picture>
+<h3>세무회계 사무소의 홈페이지와 CRM을 한 DB로</h3>
+<p>세무회계 현의 공개 홈페이지와 직원용 CRM을 기획부터 개발, 운영까지 혼자 맡았다. 손님이 남긴 상담 신청이 직원 화면의 고객과 일정으로 이어진다.</p>
+<p>AWS 리소스 16개를 CloudFormation으로 구성했고, 검사를 통과한 이미지만 운영에 배포한다.</p>
+<p><a href="https://kyle-story.vercel.app/work/hyuntax">글 읽기 · 세무회계 현</a></p>
 </td>
-<td valign="top">
-
-**AI는 출력 범위를 먼저 정하고 붙인다**
-
-모델 선택보다 먼저 정하는 것은 **AI가 건드릴 수 있는 데이터의 범위**입니다.
-
-제안까지만, 실행은 사람이.
-
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/hanyang-dark.svg"><img src="assets/hanyang-light.svg" width="100%" alt="1907년 무렵의 경복궁을 여럿이 함께 걷는다. 광화문 앞 장터에서 경회루까지."></picture>
+<h3>1907년 무렵의 경복궁을 함께 걷는다</h3>
+<p>한양은 여럿이 함께 걷는 3D 웹이다(Three.js, WebSocket). 광화문 앞 장터에서 출발해 경회루까지 걷는다. 지금 만드는 중이다.</p>
+<p>그 밖에 해커톤에 출품한 뒤 다섯 달 운영한 협업 서비스 <a href="https://kyle-story.vercel.app/work/planflow">PlanFlow</a>(운영 배포 180회), 개발 서버 포트 관리 앱 <a href="https://kyle-story.vercel.app/work/devrun">devrun</a>, AI 코딩 세션 상태 위젯 <a href="https://kyle-story.vercel.app/work/ai-session-widget">AI Session</a>, 이 글들이 실린 사이트 <a href="https://kyle-story.vercel.app/work/kyle-story">kyle-story</a>를 만들었다.</p>
+<p><a href="https://kyle-story.vercel.app/work/hanyang">글 읽기 · 한양</a></p>
 </td>
-</tr>
-</table>
+</tr></table>
 
-<img src="assets/rule.svg" width="100%" alt="">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/sec-opinion-dark.svg"><img src="assets/sec-opinion-light.svg" width="100%" alt="일하는 방식"></picture>
 
-## `05` &nbsp; Earlier Work
+<table><tr>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/gate-dark.svg"><img src="assets/gate-light.svg" width="100%" alt="AI가 쓴 코드도 사람 코드와 같은 CI 관문을 지난다. 배포 전에 멈춘 실행 103건."></picture>
+<h3>AI가 쓴 코드도 같은 문을 지난다</h3>
+<p>한 사람이 넓은 범위를 맡을 수 있는 것은 AI 코딩 에이전트(Claude Code, Codex) 덕분이다. 다만 실패를 프롬프트를 더 세게 써서 고치지 않는다. 피드백 루프로 고친다.</p>
+<p>불변식은 ArchUnit 규칙과 lint 금지 규칙, verify 명령으로 기계가 강제한다. 코드를 만든 에이전트가 스스로 합격을 주지 못하도록 평가 관문을 따로 뒀다.</p>
+<p>에이전트로 전체 코드를 점검해 이미 운영에 나가 있던 치명 결함 5건을 코드로 확인하고 고쳤다.</p>
+<p><a href="https://kyle-story.vercel.app/about">이력서 · AI 도구 활용</a></p>
+</td>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/career-dark.svg"><img src="assets/career-light.svg" width="100%" alt="걸어온 길. 2024.08 자바 백엔드 과정, 2025.03 굳센, 2025.07 베오, 2025.12 바로인터랙티브."></picture>
+<h3>제안부터 운영까지 한 사람이</h3>
+<p>AI로 한 사람이 만들 수 있는 양이 크게 늘었다. 그만큼 한 사람이 책임져야 할 범위도 넓어졌다고 생각한다.</p>
+<p>그래서 문제를 찾아 제안하는 일부터 기획, 설계와 개발, 인프라와 배포, 운영까지 한 제품을 처음부터 맡는다. 개발 조직이 없던 첫 회사에서는 유일한 개발자였고, 퇴사할 때 인수인계서를 남겼다.</p>
+<p>지금은 5인 팀 신규 SaaS의 PL·PM으로 로드맵을 정하면서 코어와 CRM을 Spring Boot와 jOOQ로 구현하고, 전 직원이 쓰는 사내 ERP와 메신저를 운영한다.</p>
+<p><a href="https://kyle-story.vercel.app/about">이력서 전문</a></p>
+</td>
+</tr></table>
 
-<br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/sec-index-dark.svg"><img src="assets/sec-index-light.svg" width="100%" alt="전체 글"></picture>
 
-### beo &nbsp;—&nbsp; 쿠팡 구매량 추적기 · 이커머스 성과분석 플랫폼 &nbsp;<sub>단독 개발</sub>
+<table><tr>
+<td width="50%" valign="top">
+<p><b>(주)바로인터랙티브</b> <sub>2025.12 ~ 현재</sub><br>
+<a href="https://kyle-story.vercel.app/work/landing-crm">신규 SaaS · 랜딩 에디터 + CRM</a><br>
+<a href="https://kyle-story.vercel.app/work/internal-erp">사내 ERP</a> · <a href="https://kyle-story.vercel.app/work/internal-messenger">실시간 메신저</a> · <a href="https://kyle-story.vercel.app/work/internal-sso">통합 로그인</a><br>
+<a href="https://kyle-story.vercel.app/work/internal-mobile-app">모바일 앱과 OTA</a> · <a href="https://kyle-story.vercel.app/work/internal-ai-assistant">RAG 사내 AI</a> · <a href="https://kyle-story.vercel.app/work/zero-downtime-deploy">무중단 배포</a><br>
+<a href="https://kyle-story.vercel.app/work/car-lease-saas">멀티테넌트 B2B SaaS</a></p>
+<p><b>이전 회사</b> <sub>2025.03 ~ 2025.11</sub><br>
+<a href="https://kyle-story.vercel.app/work/seller-kpi">셀러 KPI 플랫폼</a> · <a href="https://kyle-story.vercel.app/work/seller-extensions">데이터 수집 크롬 확장</a><br>
+<a href="https://kyle-story.vercel.app/work/course-commerce">강의·전자책 커머스</a> · <a href="https://kyle-story.vercel.app/work/hr-automation">인사 업무 자동화</a></p>
+</td>
+<td width="50%" valign="top">
+<p><b>외주</b> <sub>2026.06 ~ 2026.10</sub><br>
+<a href="https://kyle-story.vercel.app/work/hyuntax">세무회계 현 · 홈페이지와 직원용 CRM</a></p>
+<p><b>개인</b><br>
+<a href="https://kyle-story.vercel.app/work/hanyang">한양 · 경복궁을 걷는 3D 웹</a><br>
+<a href="https://kyle-story.vercel.app/work/planflow">PlanFlow</a> · <a href="https://kyle-story.vercel.app/work/devrun">devrun</a> · <a href="https://kyle-story.vercel.app/work/ai-session-widget">AI Session</a> · <a href="https://kyle-story.vercel.app/work/kyle-story">kyle-story</a> · <a href="https://kyle-story.vercel.app/work/onestack">OneStack</a></p>
+<p><b>쓰는 기술</b><br>
+Java · Spring Boot · JPA · jOOQ · MySQL · Redis · STOMP<br>
+Keycloak · AWS · Docker · nginx · GitHub Actions<br>
+Testcontainers · ArchUnit · Playwright · React · TypeScript</p>
+</td>
+</tr></table>
 
-**쿠팡 셀러가 흩어져 보던 광고 · 매출 · 키워드 데이터를 한 화면으로 모았습니다.**
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/sec-ads-dark.svg"><img src="assets/sec-ads-light.svg" width="100%" alt="연락"></picture>
 
-크롬 확장 프로그램이 상품별 판매 추이를 자동 수집하고,
-대시보드가 그 데이터를 마진 · 광고 효율(ROAS) · 키워드 순위로 풀어냅니다.
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/classified-dark.svg"><img src="assets/classified-light.svg" width="100%" alt="다음 자리. Java · Spring 백엔드를 중심으로 제품 전체를 맡는 자리를 찾고 있습니다."></picture>
 
-수작업 취합을 자동화해, 셀러가 **데이터 정리가 아니라 판단에 쓸 시간**을 남기는 게 목표였습니다.
+[이메일](mailto:rlaxoals9977@gmail.com) · [이력서](https://kyle-story.vercel.app/about) · [작업 글 19편](https://kyle-story.vercel.app/work) · [블로그](https://pids.tistory.com) · [LinkedIn](https://www.linkedin.com/in/taemin-kim-353b20352/)
 
-<sub>Vue 3 &nbsp;·&nbsp; Spring Boot 3.2 &nbsp;·&nbsp; Redis &nbsp;·&nbsp; AWS &nbsp;·&nbsp; Chrome Extension</sub>
-
-<br>
-
-### goodsen &nbsp;—&nbsp; 사내 자동화 · 커머스 3종
-
-**인사팀 채용 자동화 프로그램** &nbsp;·&nbsp; <sub>Python · Selenium · Desktop</sub>
-브라우저에서 손으로 반복하던 채용 업무를 데스크톱 프로그램으로 자동화했습니다.
-담당자 자체 측정 기준 **반복 처리 시간 약 60% 감소**.
-
-**SNS 매체 계정 통합 관리 플랫폼**
-계정마다 따로 로그인하던 구조를 단일 콘솔로 통합해 **120개 계정**을 한곳에서 관리합니다.
-계정 수에 비례해 늘어나던 운영 비용을 구조적으로 끊어낸 작업입니다.
-
-**OnClass — 전자책 이커머스** &nbsp;·&nbsp; <sub>Java · Spring · Vue.js · MySQL</sub>
-전자책 상품의 등록 · 판매 · 결제까지 다루는 커머스 플랫폼.
-
-<br>
-
-### 외주 · 해커톤 · 사이드
-
-**세무회계 현 — 홈페이지 + CRM 콘솔** &nbsp;<sub>2026.06 – 2026.07 · 외주 · 단독</sub>
-
-공개 문의가 들어오면 이메일 / 전화 기준으로 고객 레코드에 자동 연결되고,
-그 고객이 상담 · 세무기한 · 내부업무 · 후속조치 일정으로 이어집니다.
-
-- 백엔드 도메인 **11종** — 고객 · 문의 · 세무건 · 업무 · 일정 · 문서 · 동의 · 활동로그 · 사이트 콘텐츠
-- Flyway + `ddl-auto=validate`로 엔티티와 실제 스키마의 불일치를 **기동 시점에 차단**
-- **H2 + Testcontainers 이중 테스트** — 빠른 피드백과 실제 마이그레이션 검증을 분리
-- 브랜드 시스템 직접 설계 — 딥네이비 톤, 로고 라인드로우 애니메이션, `prefers-reduced-motion` 대응
-
-<sub>React &nbsp;·&nbsp; TypeScript &nbsp;·&nbsp; GSAP &nbsp;·&nbsp; Spring Boot 3.5 &nbsp;·&nbsp; MySQL 8.4 &nbsp;·&nbsp; Playwright</sub>
-
-<br>
-
-**PlanFlow — 워크스페이스 우선 협업 플랫폼** &nbsp;<sub>2026.02 – 2026.07 · OpenAI × 조코딩 해커톤 · 1인 수행 · 커밋 275</sub>
-
-프로젝트 · 일정 · 문서 · GitHub · 채팅을 워크스페이스 단위로 격리해 다룹니다.
-기획부터 개발 · 제출까지 혼자 완주했습니다.
-
-- 스프린트 / 에픽 · 보드 · 캘린더 · QA 항목 · 워크플로 제안
-- STOMP / SockJS 기반 실시간 그룹 채팅 · DM · 프레즌스 · 알림 인박스
-- GitHub App 연동 — 저장소 연결, 커밋 / PR 동기화, 태스크 ↔ PR 링크
-- AI 어시스트 — 스마트 태스크 배정, 리스크 / QA 루프 ([사례 3](#사례-3--planflow-ai-어시스트--제안까지만-실행은-사람))
-- 팀 자격증명 — reveal 플로우와 감사 기록을 갖춘 공유 시크릿 관리
-- Polar 구독 결제 · 웹훅, S3 파일 스토리지, PDF / Office 텍스트 추출
-
-<sub>Spring Boot 4 &nbsp;·&nbsp; Java 17 &nbsp;·&nbsp; MySQL 8 &nbsp;·&nbsp; Redis &nbsp;·&nbsp; React 19 &nbsp;·&nbsp; Vite 7 &nbsp;·&nbsp; STOMP / SockJS &nbsp;·&nbsp; OAuth2 + JWT</sub>
-
-<br>
-
-**OneStack — IT 전문가 매칭 & 협업 플랫폼** &nbsp;<sub>사이드 팀 프로젝트 · 팀장</sub>
-
-IT 전문가와 프로젝트를 매칭하고, 실시간 채팅 · 화상회의로 협업하는 커뮤니티 플랫폼입니다.
-요구사항 정의, 아키텍처 설계, 핵심 기능 개발, 배포까지 리딩했습니다.
-
-<sub>Java &nbsp;·&nbsp; Spring Boot &nbsp;·&nbsp; WebSocket &nbsp;·&nbsp; AWS &nbsp;·&nbsp; Docker</sub>
-
-<img src="assets/rule.svg" width="100%" alt="">
-
-## `06` &nbsp; Stack
-
-> 아래는 "써봤다" 목록이 아니라, **어느 깊이까지 책임져봤는지**를 구분한 목록입니다.
-
-| | 프로덕션 주력 | 실무 사용 | 필요할 때 쓰는 정도 |
-|:--|:--|:--|:--|
-| **Language** | Java 17 · TypeScript | Python | JavaScript |
-| **Backend** | Spring Boot 3–4 · JPA / QueryDSL | jOOQ · Spring Security | — |
-| **Frontend** | React 19 · Vite · Tailwind | Vue 3 · GSAP | — |
-| **Data** | MySQL 8 · Redis · Flyway | PostgreSQL | — |
-| **Infra** | AWS EC2 · ALB · S3 · RDS · Docker · nginx | ECS Fargate · Keycloak | Prometheus |
-| **CI / Test** | GitHub Actions · JUnit 5 · Testcontainers | ArchUnit · Playwright · Vitest · gitleaks | — |
-| **AI** | OpenAI / Gemini API 파이프라인 설계 · 프롬프트 버저닝 | 스키마 강제 출력 · 평가 루프 | — |
-
-<sub>
-"프로덕션 주력" = 실 서비스에서 장애 대응까지 해본 것 &nbsp;/&nbsp;
-"실무 사용" = 기능을 완성해 배포해본 것 &nbsp;/&nbsp;
-"필요할 때" = 설정하고 읽을 수 있는 수준
-</sub>
-
-<img src="assets/rule.svg" width="100%" alt="">
-
-## `07` &nbsp; Contact
-
-<div align="center">
-
-<br>
-
-[![Email](https://img.shields.io/badge/rlaxoals9977@gmail.com-0A0E17?style=for-the-badge&logo=gmail&logoColor=EA4335&labelColor=161C2B)](mailto:rlaxoals9977@gmail.com)
-[![GitHub](https://img.shields.io/badge/Kyle--TM99-0A0E17?style=for-the-badge&logo=github&logoColor=white&labelColor=161C2B)](https://github.com/Kyle-TM99)
-[![Blog](https://img.shields.io/badge/pids.tistory.com-0A0E17?style=for-the-badge&logo=tistory&logoColor=FF5A4A&labelColor=161C2B)](https://pids.tistory.com)
-
-<br>
-
-<img src="https://github-readme-stats.vercel.app/api?username=Kyle-TM99&show_icons=true&count_private=true&hide_border=true&hide_title=true&bg_color=00000000&text_color=8B95A7&icon_color=818CF8&ring_color=6366F1" height="150" alt="GitHub stats">
-<img src="https://streak-stats.demolab.com?user=Kyle-TM99&hide_border=true&background=00000000&stroke=1F2739&ring=6366F1&fire=818CF8&currStreakLabel=8B95A7&sideLabels=8B95A7&dates=5E6979&sideNums=8B95A7&currStreakNum=8B95A7" height="150" alt="Contribution streak">
-
-<br>
-
-</div>
-
-<br>
-
-<details>
-<summary><b>&nbsp;이 문서의 수치는 어떻게 셌나</b> &nbsp;<sub>측정 기준</sub></summary>
-
-<br>
-
-숫자를 주장하려면 세는 방법도 같이 밝혀야 한다고 생각합니다.
-
-| 지표 | 산출 방법 |
-|:--|:--|
-| 커밋 수 | `git log --author=<me> --since=2025-12-01` — **머지 커밋 제외, 직접 작성분만** |
-| `698 / 796` 표기 | 앞은 제가 작성한 커밋, 뒤는 저장소 전체 커밋 |
-| Java 클래스 / 컨트롤러 | `find src/main/java -name "*.java"` 및 `@RestController` 스캔 |
-| 스키마 DDL 줄 수 | Flyway 마이그레이션 파일 합계 |
-| 테스트 파일 수 | `src/test` 하위 파일 수 (테스트 *메서드* 수 아님) |
-| 채용 자동화 60% | **담당자 자체 측정치**이며, 제가 계측한 값이 아닙니다 |
-| 제품 15종 | 실제 사용자에게 배포된 것만 집계. 습작 · 미완성 제외 |
-
-<br>
-
-수치가 없는 항목은 **없는 채로 두었습니다.** 채워 넣는 것보다 비워두는 쪽이 정확합니다.
-
-</details>
-
-<br>
-
-<div align="center">
-<sub>
-Last updated 2026.08 &nbsp;·&nbsp; 이 README의 히어로 · 지표 카드 · 구분선은 직접 작성한 SVG이며,<br>
-<code>prefers-color-scheme</code>에 따라 라이트 / 다크 버전이 각각 렌더링됩니다.
-</sub>
-</div>
+<sub>숫자는 운영 서버 실측과 배포 기록 기준이며, 근거는 각 글에 있습니다. 그림은 <a href="tools/build.mjs">tools/build.mjs</a>가 글자를 윤곽으로 바꿔 만듭니다.</sub>
