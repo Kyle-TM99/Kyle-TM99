@@ -274,8 +274,4 @@
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/sec-ads-dark.svg"><img src="assets/sec-ads-light.svg" width="100%" alt="연락"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/classified-dark.svg"><img src="assets/classified-light.svg" width="100%" alt="다음 자리. Java · Spring 백엔드를 중심으로 제품 전체를 맡는 자리를 찾고 있습니다."></picture>
-
-[이메일](mailto:rlaxoals9977@gmail.com) · [이력서](https://kyle-story.vercel.app/about) · [작업 글 19편](https://kyle-story.vercel.app/work) · [블로그](https://pids.tistory.com) · [LinkedIn](https://www.linkedin.com/in/taemin-kim-353b20352/)
-
-<sub>숫자는 운영 서버 실측과 배포 기록 기준이며, 근거는 각 글에 있습니다. 그림은 <a href="tools/build.mjs">tools/build.mjs</a>가 글자를 윤곽으로 바꿔 만듭니다.</sub>
+[이메일](mailto:rlaxoals9977@gmail.com) · [이력서](https://kyle-story.vercel.app/about) · [작업 글](https://kyle-story.vercel.app/work) · [블로그](https://pids.tistory.com) · [LinkedIn](https://www.linkedin.com/in/taemin-kim-353b20352/)

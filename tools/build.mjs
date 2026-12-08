@@ -685,7 +685,7 @@ function stack(c) {
         y += 38;
       }
       const strong = gi === 0 && k < 2;
-      body += '<g class="ch" style="animation-delay:' + n(k * 0.22) + 's"><rect x="' + n(x) + '.5" y="' + (y + 0.5) + '" width="' + n(w) + '" height="30" rx="15" fill="' + (strong ? c.ink : "none") + '" stroke="' + (strong ? c.ink : c.faint) + '"/>' + T(t, { x: x + 12, y: y + 20.5, size: 14, font: "m", fill: strong ? c.panel : c.ink }) + "</g>";
+      body += '<g class="ch" style="animation-delay:' + n(k * 0.22) + 's"><rect x="' + n(x + 0.5) + '" y="' + (y + 0.5) + '" width="' + n(w) + '" height="30" rx="15" fill="' + (strong ? c.ink : "none") + '" stroke="' + (strong ? c.ink : c.faint) + '"/>' + T(t, { x: x + 12, y: y + 20.5, size: 14, font: "m", fill: strong ? c.panel : c.ink }) + "</g>";
       x += w + 8;
       k++;
     });
@@ -701,7 +701,7 @@ fs.mkdirSync(OUT, { recursive: true });
 for (const f of fs.readdirSync(OUT)) if (f.endsWith(".svg")) fs.unlinkSync(path.join(OUT, f));
 const SECTIONS = [["chron", "01", "회사와 프로젝트", "2024.08 ~ 현재"], ["baro", "02", "바로인터랙티브", "2025.12 ~ 현재"], ["ops", "03", "배포 · 신규 제품", "OPERATIONS"], ["prev", "04", "베오 · 굳센", "2025.03 ~ 2025.11"], ["side", "05", "외주 · 개인", "SIDE PROJECTS"], ["opinion", "06", "일하는 방식", "HOW I WORK"], ["index", "07", "전체 글", "19 POSTS"], ["stack", "08", "쓰는 기술", "STACK"], ["ads", "09", "연락", "CONTACT"]];
 for (const [name, c] of Object.entries(THEME)) {
-  const files = { chronicle: chronicle(c), pay: pay(c), kpi: kpi(c), hanyang: hanyang(c), hyuntax: hyuntax(c), masthead: masthead(c), lead: lead(c), bytes: bytes(c), race: race(c), timeline: timeline(c), span: span(c), gate: gate(c), career: career(c), deploy: deploy(c), classified: classified(c) };
+  const files = { chronicle: chronicle(c), pay: pay(c), kpi: kpi(c), hanyang: hanyang(c), hyuntax: hyuntax(c), masthead: masthead(c), lead: lead(c), bytes: bytes(c), race: race(c), timeline: timeline(c), span: span(c), gate: gate(c), career: career(c), deploy: deploy(c) };
   files.stack = stack(c);
   POSTS.forEach((p, i) => (files["tile-" + String(i + 1).padStart(2, "0")] = tile(c, String(i + 1).padStart(2, "0"), p)));
   files["tile-20"] = tile(c, "20", null);
