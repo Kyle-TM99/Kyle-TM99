@@ -80,7 +80,8 @@ function layout(str, { size, font = "r", ls = 0 }) {
     const scale = size / f.unitsPerEm;
     if (prev && prevFont === f) {
       const k = f.getKerningValue(prev, g);
-      if (Number.isFinite(k)) x += k * scale;
+      // 고정폭 글꼴은 자간 보정이 없어야 하고, 그 밖에도 터무니없는 값(글자 크기의 15% 초과)은 버린다
+      if (!font.startsWith("mono") && Number.isFinite(k) && Math.abs(k * scale) < size * 0.15) x += k * scale;
     }
     parts.push({ g, x });
     x += g.advanceWidth * scale + ls;
@@ -90,11 +91,23 @@ function layout(str, { size, font = "r", ls = 0 }) {
   return { parts, width: x - (str.length ? ls : 0) };
 }
 const measure = (str, o) => layout(str, o).width;
+// opentype.js의 toPathData가 일부 좌표를 NaN으로 적는 일이 있어 명령을 직접 적는다.
+function pathData(p) {
+  let d = "";
+  for (const c of p.commands) {
+    if (c.type === "Z") d += "Z";
+    else if (c.type === "M" || c.type === "L") d += c.type + n(c.x) + " " + n(c.y);
+    else if (c.type === "Q") d += "Q" + n(c.x1) + " " + n(c.y1) + " " + n(c.x) + " " + n(c.y);
+    else if (c.type === "C") d += "C" + n(c.x1) + " " + n(c.y1) + " " + n(c.x2) + " " + n(c.y2) + " " + n(c.x) + " " + n(c.y);
+  }
+  if (d.includes("NaN")) throw new Error("NaN in glyph path");
+  return d;
+}
 function T(str, { x, y, size, font = "r", fill, anchor = "start", ls = 0, attrs = "", max }) {
   const { parts, width } = layout(str, { size, font, ls });
   if (max && width > max) console.warn(`  ! 넘침 ${Math.round(width)}>${max}: ${str}`);
   const x0 = anchor === "end" ? x - width : anchor === "middle" ? x - width / 2 : x;
-  const d = parts.map((p) => p.g.getPath(x0 + p.x, y, size).toPathData(1)).join("");
+  const d = parts.map((p) => pathData(p.g.getPath(x0 + p.x, y, size))).join("");
   return `<path d="${d}" fill="${fill}"${attrs ? " " + attrs : ""}/>`;
 }
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -549,12 +562,149 @@ function hyuntax(c) {
   return svg(HW, HH, "한 DB 위의 두 층. 위는 손님이 보는 공개 홈페이지, 아래는 직원용 CRM, 둘이 한 DB를 쓴다.", s, css);
 }
 
+// ───────── 전체 글 — 글마다 카드 한 장
+export const POSTS = [
+  ["landing-crm", "신규 SaaS · 랜딩 에디터 + CRM", "모듈러 모놀리스에서 서비스 분리까지", "jOOQ · SQS · ArchUnit", "회사", "modules"],
+  ["internal-erp", "사내 ERP", "흩어진 업무 16개를 한 시스템으로", "Spring Boot 4 · JPA", "회사", "grid"],
+  ["internal-messenger", "실시간 메신저", "세 갈래로 보내고, 사람마다 하나로 받는다", "STOMP · Electron", "회사", "flow"],
+  ["internal-sso", "통합 로그인", "인증 서버 하나, 그 둘레의 앱 여섯", "Keycloak · OIDC · OTP", "회사", "ring"],
+  ["internal-mobile-app", "모바일 앱과 OTA", "꾸러미 하나, 버전마다 문 하나", "React Native · Expo", "회사", "bars"],
+  ["internal-ai-assistant", "RAG 사내 AI", "질문 하나, 권한 문 두 개", "RAG · Lucene 9", "회사", "gate"],
+  ["zero-downtime-deploy", "무중단 배포", "두 칸 중 한 칸으로만", "nginx · GitHub Actions", "회사", "switch"],
+  ["car-lease-saas", "멀티테넌트 B2B SaaS", "건물 하나, 층마다 고객사 칸", "Redis · Flyway · Trivy", "회사", "layers"],
+  ["seller-kpi", "셀러 KPI 플랫폼", "원본이 저장되면 계기판이 다시 돈다", "Spring Boot · Vue 3", "이전 회사", "bars"],
+  ["seller-extensions", "데이터 수집 크롬 확장", "데이터가 지나가는 층에서 줍는다", "Chrome Extension", "이전 회사", "flow"],
+  ["course-commerce", "강의·전자책 커머스", "들어온 결제를 서버가 다시 잰다", "MyBatis · Jenkins · Docker", "이전 회사", "gate"],
+  ["hr-automation", "인사 업무 자동화", "정보 한 번 넣으면 계약까지", "Python · Selenium", "이전 회사", "modules"],
+  ["hyuntax", "세무회계 현", "한 DB 위의 두 층, 위는 손님 아래는 직원", "Spring Boot · React · AWS", "외주", "layers"],
+  ["hanyang", "한양", "경복궁을 걷는 3D 웹", "Three.js · WebSocket", "개인", "path"],
+  ["planflow", "PlanFlow", "프로젝트 협업 서비스, 출품 뒤 다섯 달 운영", "STOMP 채팅 · AI 실행 계획", "개인", "grid"],
+  ["devrun", "devrun", "포트 칸에 꽂히는 서비스들", "Electron", "개인", "switch"],
+  ["ai-session-widget", "AI Session", "AI 세션이 모이는 작은 창", "Tauri · Rust", "개인", "ring"],
+  ["kyle-story", "kyle-story", "이 글들이 실린 사이트", "Next.js 16", "개인", "path"],
+  ["onestack", "OneStack", "개발자 매칭·협업 플랫폼, 6인 팀 팀장", "Spring Boot · WebSocket", "교육", "flow"],
+];
+const MOTIF = {
+  grid(c, x, y) {
+    let o = "";
+    for (let i = 0; i < 12; i++) o += '<rect class="mo" style="animation-delay:' + n(i * 0.18) + 's" x="' + (x + (i % 4) * 22) + '" y="' + (y + Math.floor(i / 4) * 19) + '" width="16" height="13" fill="' + (i === 6 ? c.accent : c.ink) + '"/>';
+    return [o, "@keyframes mo{0%,100%{opacity:.14}18%,60%{opacity:1}}.mo{animation:mo 4.4s linear infinite both}"];
+  },
+  bars(c, x, y) {
+    let o = rect(x, y + 55, 86, 1, c.faint);
+    [0.5, 0.85, 0.35, 1, 0.65].forEach((h, i) => (o += '<rect class="mo" style="animation-delay:' + n(i * 0.25) + 's" x="' + (x + 4 + i * 17) + '" y="' + n(y + 55 - 50 * h) + '" width="11" height="' + n(50 * h) + '" fill="' + (i === 3 ? c.accent : c.ink) + '"/>'));
+    return [o, ".mo{transform-box:fill-box;transform-origin:50% 100%}@keyframes mo{0%,100%{transform:scaleY(.15)}30%,75%{transform:scaleY(1)}}.mo{animation:mo 4s cubic-bezier(.3,.7,.3,1) infinite both}"];
+  },
+  flow(c, x, y) {
+    let o = "";
+    [10, 28, 46].forEach((dy, i) => {
+      o += rect(x, y + dy, 86, 1, c.faint) + '<circle class="mo" style="animation-delay:' + n(i * 0.7) + 's" cx="' + x + '" cy="' + (y + dy + 0.5) + '" r="4" fill="' + (i === 1 ? c.accent : c.ink) + '"/>';
+    });
+    return [o, "@keyframes mo{0%{transform:translateX(0);opacity:0}10%{opacity:1}80%{opacity:1}100%{transform:translateX(86px);opacity:0}}.mo{animation:mo 3.2s linear infinite both}"];
+  },
+  ring(c, x, y) {
+    const cx = x + 43, cy = y + 28;
+    let o = '<circle cx="' + cx + '" cy="' + cy + '" r="24" fill="none" stroke="' + c.faint + '"/><circle cx="' + cx + '" cy="' + cy + '" r="7" fill="' + c.ink + '"/>';
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI / 3) * i - Math.PI / 2;
+      o += '<circle class="mo" style="animation-delay:' + n(i * 0.5) + 's" cx="' + n(cx + 24 * Math.cos(a)) + '" cy="' + n(cy + 24 * Math.sin(a)) + '" r="4.5" fill="' + c.accent + '"/>';
+    }
+    return [o, "@keyframes mo{0%,22%{opacity:1}30%,100%{opacity:.18}}.mo{animation:mo 3s linear infinite both}"];
+  },
+  gate(c, x, y) {
+    let o = rect(x, y + 28, 86, 1, c.faint) + rect(x + 40, y + 8, 6, 41, c.ink);
+    o += '<circle class="mo" cx="' + x + '" cy="' + (y + 28.5) + '" r="4.5" fill="' + c.ink + '"/><circle class="mb" cx="' + x + '" cy="' + (y + 28.5) + '" r="4.5" fill="' + c.accent + '"/>';
+    return [o, "@keyframes mo{0%{transform:translateX(0);opacity:0}8%{opacity:1}55%{opacity:1}65%,100%{transform:translateX(86px);opacity:0}}@keyframes mb{0%,50%{transform:translate(0,0);opacity:0}56%{opacity:1}76%{transform:translate(32px,0);opacity:1}90%,100%{transform:translate(32px,22px);opacity:0}}.mo{animation:mo 4.4s linear infinite}.mb{animation:mb 4.4s linear infinite}"];
+  },
+  switch(c, x, y) {
+    let o = '<rect x="' + (x + 0.5) + '" y="' + (y + 12.5) + '" width="38" height="32" fill="none" stroke="' + c.ink + '"/><rect x="' + (x + 47.5) + '" y="' + (y + 12.5) + '" width="38" height="32" fill="none" stroke="' + c.ink + '"/>';
+    o += rect(x + 1, y + 13, 37, 31, c.ink, 'class="mo"') + rect(x + 48, y + 13, 37, 31, c.accent, 'class="mb" opacity="0"');
+    return [o, "@keyframes mo{0%{opacity:1}50%{opacity:0}}@keyframes mb{0%{opacity:0}50%{opacity:1}}.mo{animation:mo 4s steps(1) infinite}.mb{animation:mb 4s steps(1) infinite}"];
+  },
+  layers(c, x, y) {
+    let o = "";
+    [0, 1, 2].forEach((i) => (o += '<rect class="mo" style="animation-delay:' + n((2 - i) * 0.4) + 's" x="' + (x + i * 5) + '" y="' + (y + 6 + i * 17) + '" width="' + (86 - i * 10) + '" height="11" fill="' + (i === 1 ? c.accent : c.ink) + '"/>'));
+    return [o, "@keyframes mo{0%{opacity:0;transform:translateY(-8px)}18%,80%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}.mo{animation:mo 4s ease-out infinite both}"];
+  },
+  path(c, x, y) {
+    const pts = [[0, 48], [20, 48], [34, 30], [54, 30], [66, 12], [86, 12]];
+    let o = '<path d="M' + pts.map(([a, b]) => x + a + " " + (y + b)).join("L") + '" fill="none" stroke="' + c.ink + '" stroke-width="1.3" stroke-dasharray="2 4" stroke-linecap="round"/>';
+    pts.forEach(([a, b], i) => (o += '<circle cx="' + (x + a) + '" cy="' + (y + b) + '" r="' + (i % 5 ? 2.5 : 4) + '" fill="' + c.ink + '"/>'));
+    o += '<circle class="mo" r="5" fill="' + c.accent + '"/>';
+    const kf = pts.map(([a, b], i) => i * 18 + "%{transform:translate(" + (x + a) + "px," + (y + b) + "px)}").join("") + "100%{transform:translate(" + (x + 86) + "px," + (y + 12) + "px)}";
+    return [o, ".mo{transform:translate(" + (x + 86) + "px," + (y + 12) + "px)}@keyframes mo{" + kf + "}.mo{animation:mo 5s linear infinite}"];
+  },
+  modules(c, x, y) {
+    let o = "";
+    for (let i = 0; i < 4; i++) o += '<rect x="' + (x + (i % 2) * 46 + 0.5) + '" y="' + (y + Math.floor(i / 2) * 30 + 0.5) + '" width="39" height="24" fill="none" stroke="' + c.ink + '"/><rect class="mo" style="animation-delay:' + n(i * 0.6) + 's" x="' + (x + (i % 2) * 46 + 5) + '" y="' + (y + Math.floor(i / 2) * 30 + 5) + '" width="30" height="15" fill="' + (i === 2 ? c.accent : c.ink) + '"/>';
+    return [o, "@keyframes mo{0%,100%{opacity:.12}15%,45%{opacity:1}}.mo{animation:mo 3.6s linear infinite both}"];
+  },
+};
+function tile(c, no, post) {
+  const TH = 96;
+  let s = panel(c, HW, TH);
+  if (!post) {
+    s += T("19편", { x: 22, y: 58, size: 34, font: "monoM", fill: c.ink, ls: -1 });
+    s += T("전체 목록", { x: 124, y: 46, size: 16, font: "sb", fill: c.ink });
+    s += T("kyle-story.vercel.app/work", { x: 124, y: 68, size: 12, font: "mono", fill: c.sub });
+    s += '<path class="ar" d="M' + (HW - 62) + " 48H" + (HW - 30) + "M" + (HW - 40) + " 39l10 9l-10 9" + '" fill="none" stroke="' + c.accent + '" stroke-width="2"/>';
+    return svg(HW, TH, "작업 글 19편 전체 목록", s, motion("@keyframes ar{0%,100%{transform:translateX(0)}50%{transform:translateX(8px)}}.ar{animation:ar 1.8s ease-in-out infinite}"));
+  }
+  const [, title, , kw, group, motif] = post;
+  s += T(no, { x: 22, y: 58, size: 34, font: "monoM", fill: c.ink, ls: -1 });
+  s += T(group, { x: 84, y: 40, size: 12, font: "sb", fill: c.accent });
+  s += T(kw, { x: 84, y: 64, size: 13.5, font: "m", fill: c.sub, max: 170 });
+  s += rect(HW - 122, 20, 1, TH - 40, c.hair);
+  const [m, css] = MOTIF[motif](c, HW - 106, 20);
+  return svg(HW, TH, no + ". " + title + ". " + kw, s + m, motion(css));
+}
+
+// ───────── 쓰는 기술
+const STACK = [
+  ["서버", ["Java", "Spring Boot 4", "Spring Security", "JPA", "jOOQ", "MyBatis", "MySQL", "Redis", "Flyway", "WebSocket · STOMP"]],
+  ["인증", ["Keycloak 26", "OAuth2", "OIDC", "PKCE", "RBAC"]],
+  ["인프라", ["AWS EC2 · ECS · ALB", "nginx", "Docker", "GitHub Actions", "Jenkins"]],
+  ["품질", ["JUnit 5", "Testcontainers", "ArchUnit", "Playwright", "Vitest", "Trivy"]],
+  ["클라이언트", ["React", "TypeScript", "Next.js", "Vue 3", "Expo", "Electron"]],
+];
+function stack(c) {
+  let body = "";
+  let y = 26;
+  let k = 0;
+  STACK.forEach(([g, items], gi) => {
+    if (gi) {
+      body += rect(22, y - 4, W - 44, 1, c.hair);
+      y += 12;
+    }
+    body += T(g, { x: 22, y: y + 20, size: 14, font: "sb", fill: gi === 0 ? c.accent : c.sub });
+    let x = 122;
+    items.forEach((t) => {
+      const w = measure(t, { size: 14, font: "m" }) + 24;
+      if (x + w > W - 22) {
+        x = 122;
+        y += 38;
+      }
+      const strong = gi === 0 && k < 2;
+      body += '<g class="ch" style="animation-delay:' + n(k * 0.22) + 's"><rect x="' + n(x) + '.5" y="' + (y + 0.5) + '" width="' + n(w) + '" height="30" rx="15" fill="' + (strong ? c.ink : "none") + '" stroke="' + (strong ? c.ink : c.faint) + '"/>' + T(t, { x: x + 12, y: y + 20.5, size: 14, font: "m", fill: strong ? c.panel : c.ink }) + "</g>";
+      x += w + 8;
+      k++;
+    });
+    y += 44;
+  });
+  const H = y + 8;
+  const css = motion("@keyframes ch{0%,100%{opacity:.35}6%,70%{opacity:1}}.ch{animation:ch " + n(k * 0.22 + 4) + "s linear infinite both}");
+  return svg(W, H, "쓰는 기술. " + STACK.map(([g, t]) => g + ": " + t.join(", ")).join(". "), panel(c, W, H) + body, css);
+}
+
 // ───────── 쓰기
 fs.mkdirSync(OUT, { recursive: true });
 for (const f of fs.readdirSync(OUT)) if (f.endsWith(".svg")) fs.unlinkSync(path.join(OUT, f));
-const SECTIONS = [["chron", "01", "회사와 프로젝트", "2024.08 ~ 현재"], ["baro", "02", "바로인터랙티브", "2025.12 ~ 현재"], ["ops", "03", "배포 · 신규 제품", "OPERATIONS"], ["prev", "04", "베오 · 굳센", "2025.03 ~ 2025.11"], ["side", "05", "외주 · 개인", "SIDE PROJECTS"], ["opinion", "06", "일하는 방식", "HOW I WORK"], ["index", "07", "전체 글", "INDEX"], ["ads", "08", "연락", "CONTACT"]];
+const SECTIONS = [["chron", "01", "회사와 프로젝트", "2024.08 ~ 현재"], ["baro", "02", "바로인터랙티브", "2025.12 ~ 현재"], ["ops", "03", "배포 · 신규 제품", "OPERATIONS"], ["prev", "04", "베오 · 굳센", "2025.03 ~ 2025.11"], ["side", "05", "외주 · 개인", "SIDE PROJECTS"], ["opinion", "06", "일하는 방식", "HOW I WORK"], ["index", "07", "전체 글", "19 POSTS"], ["stack", "08", "쓰는 기술", "STACK"], ["ads", "09", "연락", "CONTACT"]];
 for (const [name, c] of Object.entries(THEME)) {
   const files = { chronicle: chronicle(c), pay: pay(c), kpi: kpi(c), hanyang: hanyang(c), hyuntax: hyuntax(c), masthead: masthead(c), lead: lead(c), bytes: bytes(c), race: race(c), timeline: timeline(c), span: span(c), gate: gate(c), career: career(c), deploy: deploy(c), classified: classified(c) };
+  files.stack = stack(c);
+  POSTS.forEach((p, i) => (files["tile-" + String(i + 1).padStart(2, "0")] = tile(c, String(i + 1).padStart(2, "0"), p)));
+  files["tile-20"] = tile(c, "20", null);
   SECTIONS.forEach(([k, no, ko, en]) => (files["sec-" + k] = section(c, no, ko, en)));
   for (const [k, body] of Object.entries(files)) {
     fs.writeFileSync(path.join(OUT, `${k}-${name}.svg`), body);

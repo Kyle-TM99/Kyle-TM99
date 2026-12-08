@@ -148,29 +148,129 @@
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/sec-index-dark.svg"><img src="assets/sec-index-light.svg" width="100%" alt="전체 글"></picture>
 
+**(주)바로인터랙티브** <sub>2025.12 ~ 현재</sub>
+
 <table><tr>
 <td width="50%" valign="top">
-<p><b>(주)바로인터랙티브</b> <sub>2025.12 ~ 현재</sub><br>
-<a href="https://kyle-story.vercel.app/work/landing-crm">신규 SaaS · 랜딩 에디터 + CRM</a><br>
-<a href="https://kyle-story.vercel.app/work/internal-erp">사내 ERP</a> · <a href="https://kyle-story.vercel.app/work/internal-messenger">실시간 메신저</a> · <a href="https://kyle-story.vercel.app/work/internal-sso">통합 로그인</a><br>
-<a href="https://kyle-story.vercel.app/work/internal-mobile-app">모바일 앱과 OTA</a> · <a href="https://kyle-story.vercel.app/work/internal-ai-assistant">RAG 사내 AI</a> · <a href="https://kyle-story.vercel.app/work/zero-downtime-deploy">무중단 배포</a><br>
-<a href="https://kyle-story.vercel.app/work/car-lease-saas">멀티테넌트 B2B SaaS</a></p>
-<p><b>이전 회사</b> <sub>2025.03 ~ 2025.11</sub><br>
-<a href="https://kyle-story.vercel.app/work/seller-kpi">셀러 KPI 플랫폼</a> · <a href="https://kyle-story.vercel.app/work/seller-extensions">데이터 수집 크롬 확장</a><br>
-<a href="https://kyle-story.vercel.app/work/course-commerce">강의·전자책 커머스</a> · <a href="https://kyle-story.vercel.app/work/hr-automation">인사 업무 자동화</a></p>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-01-dark.svg"><img src="assets/tile-01-light.svg" width="100%" alt="01. 신규 SaaS · 랜딩 에디터 + CRM"></picture>
+<p><b><a href="https://kyle-story.vercel.app/work/landing-crm">신규 SaaS · 랜딩 에디터 + CRM</a></b><br><sub>모듈러 모놀리스에서 서비스 분리까지</sub></p>
 </td>
 <td width="50%" valign="top">
-<p><b>외주</b> <sub>2026.06 ~ 2026.10</sub><br>
-<a href="https://kyle-story.vercel.app/work/hyuntax">세무회계 현 · 홈페이지와 직원용 CRM</a></p>
-<p><b>개인</b><br>
-<a href="https://kyle-story.vercel.app/work/hanyang">한양 · 경복궁을 걷는 3D 웹</a><br>
-<a href="https://kyle-story.vercel.app/work/planflow">PlanFlow</a> · <a href="https://kyle-story.vercel.app/work/devrun">devrun</a> · <a href="https://kyle-story.vercel.app/work/ai-session-widget">AI Session</a> · <a href="https://kyle-story.vercel.app/work/kyle-story">kyle-story</a> · <a href="https://kyle-story.vercel.app/work/onestack">OneStack</a></p>
-<p><b>쓰는 기술</b><br>
-Java · Spring Boot · JPA · jOOQ · MySQL · Redis · STOMP<br>
-Keycloak · AWS · Docker · nginx · GitHub Actions<br>
-Testcontainers · ArchUnit · Playwright · React · TypeScript</p>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-02-dark.svg"><img src="assets/tile-02-light.svg" width="100%" alt="02. 사내 ERP"></picture>
+<p><b><a href="https://kyle-story.vercel.app/work/internal-erp">사내 ERP</a></b><br><sub>흩어진 업무 16개를 한 시스템으로</sub></p>
 </td>
 </tr></table>
+
+<table><tr>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-03-dark.svg"><img src="assets/tile-03-light.svg" width="100%" alt="03. 실시간 메신저"></picture>
+<p><b><a href="https://kyle-story.vercel.app/work/internal-messenger">실시간 메신저</a></b><br><sub>세 갈래로 보내고, 사람마다 하나로 받는다</sub></p>
+</td>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-04-dark.svg"><img src="assets/tile-04-light.svg" width="100%" alt="04. 통합 로그인"></picture>
+<p><b><a href="https://kyle-story.vercel.app/work/internal-sso">통합 로그인</a></b><br><sub>인증 서버 하나, 그 둘레의 앱 여섯</sub></p>
+</td>
+</tr></table>
+
+<table><tr>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-05-dark.svg"><img src="assets/tile-05-light.svg" width="100%" alt="05. 모바일 앱과 OTA"></picture>
+<p><b><a href="https://kyle-story.vercel.app/work/internal-mobile-app">모바일 앱과 OTA</a></b><br><sub>꾸러미 하나, 버전마다 문 하나</sub></p>
+</td>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-06-dark.svg"><img src="assets/tile-06-light.svg" width="100%" alt="06. RAG 사내 AI"></picture>
+<p><b><a href="https://kyle-story.vercel.app/work/internal-ai-assistant">RAG 사내 AI</a></b><br><sub>질문 하나, 권한 문 두 개</sub></p>
+</td>
+</tr></table>
+
+<table><tr>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-07-dark.svg"><img src="assets/tile-07-light.svg" width="100%" alt="07. 무중단 배포"></picture>
+<p><b><a href="https://kyle-story.vercel.app/work/zero-downtime-deploy">무중단 배포</a></b><br><sub>두 칸 중 한 칸으로만</sub></p>
+</td>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-08-dark.svg"><img src="assets/tile-08-light.svg" width="100%" alt="08. 멀티테넌트 B2B SaaS"></picture>
+<p><b><a href="https://kyle-story.vercel.app/work/car-lease-saas">멀티테넌트 B2B SaaS</a></b><br><sub>건물 하나, 층마다 고객사 칸</sub></p>
+</td>
+</tr></table>
+
+<br>
+
+**베오 · 굳센** <sub>2025.03 ~ 2025.11</sub>
+
+<table><tr>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-09-dark.svg"><img src="assets/tile-09-light.svg" width="100%" alt="09. 셀러 KPI 플랫폼"></picture>
+<p><b><a href="https://kyle-story.vercel.app/work/seller-kpi">셀러 KPI 플랫폼</a></b><br><sub>원본이 저장되면 계기판이 다시 돈다</sub></p>
+</td>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-10-dark.svg"><img src="assets/tile-10-light.svg" width="100%" alt="10. 데이터 수집 크롬 확장"></picture>
+<p><b><a href="https://kyle-story.vercel.app/work/seller-extensions">데이터 수집 크롬 확장</a></b><br><sub>데이터가 지나가는 층에서 줍는다</sub></p>
+</td>
+</tr></table>
+
+<table><tr>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-11-dark.svg"><img src="assets/tile-11-light.svg" width="100%" alt="11. 강의·전자책 커머스"></picture>
+<p><b><a href="https://kyle-story.vercel.app/work/course-commerce">강의·전자책 커머스</a></b><br><sub>들어온 결제를 서버가 다시 잰다</sub></p>
+</td>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-12-dark.svg"><img src="assets/tile-12-light.svg" width="100%" alt="12. 인사 업무 자동화"></picture>
+<p><b><a href="https://kyle-story.vercel.app/work/hr-automation">인사 업무 자동화</a></b><br><sub>정보 한 번 넣으면 계약까지</sub></p>
+</td>
+</tr></table>
+
+<br>
+
+**외주 · 개인 · 교육**
+
+<table><tr>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-13-dark.svg"><img src="assets/tile-13-light.svg" width="100%" alt="13. 세무회계 현"></picture>
+<p><b><a href="https://kyle-story.vercel.app/work/hyuntax">세무회계 현</a></b><br><sub>한 DB 위의 두 층, 위는 손님 아래는 직원</sub></p>
+</td>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-14-dark.svg"><img src="assets/tile-14-light.svg" width="100%" alt="14. 한양"></picture>
+<p><b><a href="https://kyle-story.vercel.app/work/hanyang">한양</a></b><br><sub>경복궁을 걷는 3D 웹</sub></p>
+</td>
+</tr></table>
+
+<table><tr>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-15-dark.svg"><img src="assets/tile-15-light.svg" width="100%" alt="15. PlanFlow"></picture>
+<p><b><a href="https://kyle-story.vercel.app/work/planflow">PlanFlow</a></b><br><sub>프로젝트 협업 서비스, 출품 뒤 다섯 달 운영</sub></p>
+</td>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-16-dark.svg"><img src="assets/tile-16-light.svg" width="100%" alt="16. devrun"></picture>
+<p><b><a href="https://kyle-story.vercel.app/work/devrun">devrun</a></b><br><sub>포트 칸에 꽂히는 서비스들</sub></p>
+</td>
+</tr></table>
+
+<table><tr>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-17-dark.svg"><img src="assets/tile-17-light.svg" width="100%" alt="17. AI Session"></picture>
+<p><b><a href="https://kyle-story.vercel.app/work/ai-session-widget">AI Session</a></b><br><sub>AI 세션이 모이는 작은 창</sub></p>
+</td>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-18-dark.svg"><img src="assets/tile-18-light.svg" width="100%" alt="18. kyle-story"></picture>
+<p><b><a href="https://kyle-story.vercel.app/work/kyle-story">kyle-story</a></b><br><sub>이 글들이 실린 사이트</sub></p>
+</td>
+</tr></table>
+
+<table><tr>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-19-dark.svg"><img src="assets/tile-19-light.svg" width="100%" alt="19. OneStack"></picture>
+<p><b><a href="https://kyle-story.vercel.app/work/onestack">OneStack</a></b><br><sub>개발자 매칭·협업 플랫폼, 6인 팀 팀장</sub></p>
+</td>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-20-dark.svg"><img src="assets/tile-20-light.svg" width="100%" alt="작업 글 19편 전체 목록"></picture>
+<p><b><a href="https://kyle-story.vercel.app/work">전체 목록 보기</a></b><br><sub>글마다 구조 그림, 고른 것과 버린 것, 사건 기록, 검증이 있습니다</sub></p>
+</td>
+</tr></table>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/sec-stack-dark.svg"><img src="assets/sec-stack-light.svg" width="100%" alt="쓰는 기술"></picture>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/stack-dark.svg"><img src="assets/stack-light.svg" width="100%" alt="쓰는 기술. 서버: Java, Spring Boot 4, Spring Security, JPA, jOOQ, MyBatis, MySQL, Redis, Flyway, WebSocket STOMP. 인증: Keycloak 26, OAuth2, OIDC, PKCE, RBAC. 인프라: AWS EC2 ECS ALB, nginx, Docker, GitHub Actions, Jenkins. 품질: JUnit 5, Testcontainers, ArchUnit, Playwright, Vitest, Trivy. 클라이언트: React, TypeScript, Next.js, Vue 3, Expo, Electron."></picture>
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/sec-ads-dark.svg"><img src="assets/sec-ads-light.svg" width="100%" alt="연락"></picture>
 
